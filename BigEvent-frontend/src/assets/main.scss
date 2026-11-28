@@ -1,0 +1,22 @@
+/* 全局基础样式 */
+html,
+body {
+    /* 浏览器默认 margin: 8px，配合 min-height: 100vh 会多出 16px，产生滚动条 */
+    margin: 0;
+    padding: 0;
+}
+
+#app {
+    min-height: 100vh;
+}
+
+/**
+ * 侧边栏折叠后，子菜单会以弹层形式 teleport 到 body，
+ * 组件里的 scoped 样式与 CSS 变量都带不过去，这里统一补一套深色主题
+ */
+.el-menu--popup {
+    --el-menu-bg-color: #232333;
+    --el-menu-text-color: #b8bac6;
+    --el-menu-hover-bg-color: #2c2c3f;
+    --el-menu-active-color: #ffffff;
+}

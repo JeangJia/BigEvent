@@ -4,6 +4,7 @@ import com.jeang.bigeventbackend.pojo.Category;
 import com.jeang.bigeventbackend.pojo.Result;
 import com.jeang.bigeventbackend.service.CategoryService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -68,10 +69,15 @@ public class CategoryController {
         if (id == null) {
             return Result.error("分类id不能为空");
         }
-        if (!categoryService.delete(id)) {
-            return Result.error("分类不存在或无权删除");
+        try {
+            if (!categoryService.delete(id)) {
+                return Result.error("分类不存在或无权删除");
+            }
+            return Result.success("删除成功");
+        } catch (DataIntegrityViolationException e) {
+            // 分类被文章外键引用时，MySQL 会直接拒绝删除
+            return Result.error("该分类下还有文章，请先移除或转移文章后再删除");
         }
-        return Result.success("删除成功");
     }
 
 }

@@ -18,4 +18,7 @@ public interface UserService {
 
     // 修改密码
     void updatePwd(String newPwd);
+
+    // 注销账号：连同该用户名下的文章、分类一起删除
+    void cancelAccount();
 }

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.bigeventbackend.pojo.Article;
 import org.apache.ibatis.annotations.*;
 
+import java.util.List;
+
 @Mapper
 public interface ArticleMapper {
     /*
@@ -59,4 +61,22 @@ public interface ArticleMapper {
                         @Param("createUser") Integer createUser,
                         @Param("categoryId") Integer categoryId,
                         @Param("state") String state);
+
+    // 所有已发布文章：顺带 join 出分类名和作者名，前端不用再拿 id 去换名字
+    @Select("select a.*, c.category_name as categoryName, u.username as createUserName " +
+            "from article a " +
+            "left join category c on c.id = a.category_id " +
+            "left join user u on u.id = a.create_user " +
+            "where a.state = '已发布' " +
+            "order by a.update_time desc")
+    List<Article> getAll();
+
+    // 注销账号时使用：先删自己名下的文章
+    @Delete("delete from article where create_user = #{userId}")
+    int deleteByUser(@Param("userId") Integer userId);
+
+    // 再删引用了自己分类的文章（理论上不存在，兜底避免外键报错）
+    @Delete("delete from article where category_id in " +
+            "(select id from category where create_user = #{userId})")
+    int deleteByCategoryOwner(@Param("userId") Integer userId);
 }

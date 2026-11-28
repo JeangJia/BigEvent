@@ -38,4 +38,8 @@ public interface CategoryMapper {
      * */
     @Delete("delete from category where id = #{id} and create_user = #{createUser}")
     boolean delete(@Param("createUser") Integer createUser, @Param("id") Integer id);
+
+    // 注销账号时使用
+    @Delete("delete from category where create_user = #{userId}")
+    int deleteByUser(@Param("userId") Integer userId);
 }

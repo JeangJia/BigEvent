@@ -10,6 +10,7 @@ import com.jeang.bigeventbackend.utils.ThreadLocalUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -52,5 +53,10 @@ public class ArticleServiceImpl implements ArticleService {
         Integer createUser = (Integer) map.get("id");
         IPage<Article> result = articleMapper.list(page, createUser, categoryId, state);
         return new PageResult<>(result.getTotal(), result.getPages(), result.getCurrent(), result.getSize(), result.getRecords());
+    }
+
+    @Override
+    public List<Article> listAll() {
+        return articleMapper.getAll();
     }
 }

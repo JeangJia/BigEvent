@@ -81,6 +81,13 @@ public class UserController {
         return Result.success();
     }
 
+    // 注销账号：删除该用户名下的文章、分类和账号本身
+    @DeleteMapping("/delete")
+    public Result<String> deleteAccount() {
+        userService.cancelAccount();
+        return Result.success("账号已注销");
+    }
+
     // updatePwd
     @PatchMapping("/updatePwd")
     public Result updatePwd(@RequestBody Map<String, String> params) {

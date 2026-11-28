@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @Validated
 @RestController
 @RequestMapping("/article")
@@ -65,6 +67,15 @@ public class ArticleController {
         if (article == null)
             return Result.error("文章不存在或无权查看");
         return Result.success(article);
+    }
+
+    /*
+     * 查询所有文章
+     * */
+    @GetMapping("/listAll")
+    public Result<List<Article>> listAll() {
+        List<Article> articles = articleService.listAll();
+        return Result.success(articles);
     }
 
     /*

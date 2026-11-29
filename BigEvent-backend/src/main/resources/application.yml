@@ -26,3 +26,9 @@ knife4j:
     language: zh_cn
     enable-footer: false
     enable-document-manage: true
+
+# 是否对外暴露接口文档（/doc.html、/v3/api-docs）
+# 开发环境放开，生产环境在 application-prod.yml 中置为 false
+app:
+  api-docs:
+    enabled: true

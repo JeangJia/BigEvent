@@ -2,28 +2,40 @@ package com.jeang.bigeventbackend.config;
 
 import com.jeang.bigeventbackend.interceptors.LoginInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+
     @Autowired
     private LoginInterceptor loginInterceptor;
 
+    /** 是否对外暴露接口文档，生产环境为 false */
+    @Value("${app.api-docs.enabled:false}")
+    private boolean apiDocsEnabled;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        List<String> excludes = new ArrayList<>();
+        // 登录、注册始终放行
+        excludes.add("/user/login");
+        excludes.add("/user/register");
+        // 文档路径仅在开启时放行，生产环境不暴露
+        if (apiDocsEnabled) {
+            excludes.add("/doc.html");
+            excludes.add("/webjars/**");
+            excludes.add("/v3/api-docs/**");
+            excludes.add("/swagger-ui/**");
+            excludes.add("/swagger-ui.html");
+            excludes.add("/favicon.ico");
+        }
         registry.addInterceptor(loginInterceptor)
-                .excludePathPatterns(
-                        "/user/login",
-                        "/user/register",
-                        // 接口文档相关路径，否则 Swagger/Knife4j 页面会被拦成 401
-                        "/doc.html",
-                        "/webjars/**",
-                        "/v3/api-docs/**",
-                        "/swagger-ui/**",
-                        "/swagger-ui.html",
-                        "/favicon.ico"
-                );
+                .excludePathPatterns(excludes);
     }
 }

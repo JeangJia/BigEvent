@@ -1,0 +1,64 @@
+# 生产环境配置
+# 启用方式：java -jar BigEvent-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+# 数据库连接信息通过环境变量注入，不要把密码写进文件
+
+server:
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    threads:
+      max: 200
+      min-spare: 20
+    max-connections: 8192
+    accept-count: 100
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:bigevent}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    # 不给默认值：未配置时启动直接失败，避免误用弱口令
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      pool-name: BigEventHikariPool
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.jeang.bigeventbackend.pojo
+  configuration:
+    map-underscore-to-camel-case: true
+    # 关闭控制台 SQL 打印，生产环境走日志框架
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      table-underline: true
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# 生产环境不对外暴露接口文档，拦截器会把文档路径一并拦成 401
+app:
+  api-docs:
+    enabled: false
+
+logging:
+  level:
+    root: info
+    com.jeang.bigeventbackend: info
+  file:
+    name: logs/bigevent.log
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 15
+      total-size-cap: 500MB
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

@@ -28,8 +28,7 @@ public class ArticleController {
      * */
     @PostMapping
     public Result<String> add(@RequestBody @Validated Article article) {
-        articleService.add(article);
-        return Result.success("添加成功");
+        return articleService.add(article);
     }
 
     /*
@@ -51,9 +50,7 @@ public class ArticleController {
     public Result<String> update(@RequestBody @Validated Article article) {
         if (article.getId() == null)
             return Result.error("文章id不能为空");
-        if (articleService.update(article))
-            return Result.success("修改成功");
-        return Result.error("文章不存在或无权修改");
+        return articleService.update(article);
     }
 
     /*

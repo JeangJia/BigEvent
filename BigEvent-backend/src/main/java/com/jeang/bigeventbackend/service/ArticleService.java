@@ -2,15 +2,16 @@ package com.jeang.bigeventbackend.service;
 
 import com.jeang.bigeventbackend.pojo.Article;
 import com.jeang.bigeventbackend.pojo.PageResult;
+import com.jeang.bigeventbackend.pojo.Result;
 
 import java.util.List;
 
 public interface ArticleService {
-    void add(Article article);
+    Result<String> add(Article article);
 
     boolean delete(Integer id);
 
-    boolean update(Article article);
+    Result<String> update(Article article);
 
     Article findById(Integer id);
 

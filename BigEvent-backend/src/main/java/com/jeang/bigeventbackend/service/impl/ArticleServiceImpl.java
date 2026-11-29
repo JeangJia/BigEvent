@@ -3,8 +3,10 @@ package com.jeang.bigeventbackend.service.impl;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jeang.bigeventbackend.mapper.ArticleMapper;
+import com.jeang.bigeventbackend.mapper.CategoryMapper;
 import com.jeang.bigeventbackend.pojo.Article;
 import com.jeang.bigeventbackend.pojo.PageResult;
+import com.jeang.bigeventbackend.pojo.Result;
 import com.jeang.bigeventbackend.service.ArticleService;
 import com.jeang.bigeventbackend.utils.ThreadLocalUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +20,20 @@ public class ArticleServiceImpl implements ArticleService {
     @Autowired
     private ArticleMapper articleMapper;
 
+    @Autowired
+    private CategoryMapper categoryMapper;
+
     @Override
-    public void add(Article article) {
+    public Result<String> add(Article article) {
         Map<String, Object> map = ThreadLocalUtil.get();
-        article.setCreateUser((Integer) map.get("id"));
+        Integer createUser = (Integer) map.get("id");
+        // 分类必须存在且属于当前用户，否则会撞外键约束、也可能挂到别人的分类下
+        if (categoryMapper.findById(article.getCategoryId(), createUser) == null) {
+            return Result.error("分类不存在或无权使用");
+        }
+        article.setCreateUser(createUser);
         articleMapper.add(article);
+        return Result.success("添加成功");
     }
 
     @Override
@@ -33,10 +44,18 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public boolean update(Article article) {
+    public Result<String> update(Article article) {
         Map<String, Object> map = ThreadLocalUtil.get();
-        article.setCreateUser((Integer) map.get("id"));
-        return articleMapper.update(article);
+        Integer createUser = (Integer) map.get("id");
+        // 允许调整分类，但同样只能选自己的分类
+        if (categoryMapper.findById(article.getCategoryId(), createUser) == null) {
+            return Result.error("分类不存在或无权使用");
+        }
+        article.setCreateUser(createUser);
+        if (!articleMapper.update(article)) {
+            return Result.error("文章不存在或无权修改");
+        }
+        return Result.success("修改成功");
     }
 
     @Override

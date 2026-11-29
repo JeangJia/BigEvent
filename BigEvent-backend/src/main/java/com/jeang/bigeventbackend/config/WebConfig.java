@@ -14,6 +14,16 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(loginInterceptor)
-                .excludePathPatterns("/user/login", "/user/register");
+                .excludePathPatterns(
+                        "/user/login",
+                        "/user/register",
+                        // 接口文档相关路径，否则 Swagger/Knife4j 页面会被拦成 401
+                        "/doc.html",
+                        "/webjars/**",
+                        "/v3/api-docs/**",
+                        "/swagger-ui/**",
+                        "/swagger-ui.html",
+                        "/favicon.ico"
+                );
     }
 }

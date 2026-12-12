@@ -11,7 +11,8 @@ instance.interceptors.request.use(
     (config) => {
         const token = localStorage.getItem('token')
         if (token) {
-            config.headers.Authorization = token
+            // 后端拦截器读取的是 token 头（LoginInterceptor.TOKEN_HEADER）
+            config.headers.token = token
         }
         return config
     },

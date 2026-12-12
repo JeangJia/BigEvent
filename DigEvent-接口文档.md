@@ -3,8 +3,8 @@
 | 项目       | 内容                                                   |
 | ---------- | ------------------------------------------------------ |
 | 项目名称   | DigEvent(大事件 · 个人文章管理平台)                    |
-| 文档版本   | v1.0                                                   |
-| 编写日期   | 2026-12-11                                             |
+| 文档版本   | v1.2                                                   |
+| 编写日期   | 2026-12-12                                             |
 | 后端技术栈 | Spring Boot 3 + MyBatis-Plus + MySQL 8 + JWT           |
 | 参考实现   | `BigEvent-backend`(`com.jeang.bigeventbackend`)        |
 | 前端工程   | `BigEvent-frontend`(Vue 3 + TypeScript + Element Plus) |
@@ -67,6 +67,18 @@
 | 3   | 参考实现没有门户、统计、上传、评论、互动接口                                                    | 本文档新增,见 §8 — §11                      |
 | 4   | `backend` 现有 `ResultCodeConstant` 为 `SUCCESS = 1`、`FAIL = 0`                                | 与前端「0 成功」相反,必须改为 0/1(见 §13.1) |
 | 5   | 参考实现的 `PATCH /user/updateAvatar` 参数校验失败会被全局异常兜底成「服务器内部错误」          | 建议显式处理 `ConstraintViolationException` |
+| 6   | 参考实现把操作提示放在 `data`(如 `Result.success("添加成功")` 会得到 `data = "添加成功"`)         | 本文档统一放 `msg`、`data` 置空;前端未依赖该字段,按文档实现即可 |
+| 7   | 参考实现的 `@RequestParam("id")` 为必填,缺参会抛 `MissingServletRequestParameterException`,控制器里的 `id == null` 判断实际不可达 | 在全局异常处理中补充该异常,返回文档约定的「xxx id不能为空」 |
+
+### 1.4 设计原则(主流约定)
+
+- 统一响应体 `{ code, msg, data }`:HTTP 200 表示请求已处理,`code` 区分业务成功/失败,是国内前后端分离项目的主流做法.
+- 资源路径沿用 `BigEvent` 的 `/user`、`/category`、`/article`,不为了 REST 纯粹性改成复数,避免与现有前端和已有代码脱节.
+- `PUT` 做全量更新,`PATCH` 做局部更新(头像、密码、文章状态),HTTP 方法语义保持一致.
+- 分页统一 `pageNum/pageSize`,响应统一 `total/pages/current/size/records`.
+- 鉴权用 JWT,标准头是 `Authorization: Bearer <token>`,同时兼容裸 token;点赞/收藏用「用户 + 文章」唯一键保证幂等.
+- 门户只暴露 `已发布` 内容,写操作一律按当前用户隔离.
+- 文章状态沿用 `已发布`/`草稿` 中文枚举,兼容现有数据与前端;全新项目建议用英文或数字状态码,并在接口层做映射.
 
 ---
 
@@ -105,10 +117,10 @@
 1. 调用 `POST /user/login` 获取 token,后续请求在请求头携带:
 
    ```
-   Authorization: <token>
+   Authorization: Bearer <token>
    ```
 
-   **不要加 `Bearer ` 前缀**,参考实现的拦截器直接读取整个请求头并交给 JWT 解析;现有前端也是原样写入 `localStorage` 的 token.
+   这是主流写法.为兼容现有前端(它写入的是不带前缀的原始 token),后端解析时先去掉可选的 `Bearer ` 前缀再校验 JWT,两种写法都接受;新代码建议统一用 `Bearer`.
 
 2. token 为 JWT(HS256),默认有效期 **12 小时**,载荷至少包含 `id`、`username`.
 
@@ -126,6 +138,7 @@
 | `GET /article/public/detail`                                    | 门户文章详情         |
 | `GET /article/public/categories`                                | 门户分类聚合         |
 | `GET /comment/list`                                             | 文章评论列表         |
+| `/uploads/**`                                                   | 上传后的静态图片     |
 | `/doc.html`、`/webjars/**`、`/v3/api-docs/**`、`/swagger-ui/**` | 接口文档(仅开发环境) |
 
 > `GET /article/listAll` 不在白名单内:它虽然返回全站已发布文章,但需要登录.门户请使用 `/article/public/**`.
@@ -143,8 +156,10 @@
 | 字段 | 类型    | 说明                                                |
 | ---- | ------- | --------------------------------------------------- |
 | code | integer | `0` 成功,`1` 业务失败                               |
-| msg  | string  | 成功固定 `success`;失败为可直接展示给用户的中文提示 |
+| msg  | string  | 成功时为 `success` 或操作提示(如 `添加成功`);失败为可直接展示的中文提示 |
 | data | any     | 业务数据;无返回值时为 `null`                        |
+
+> 约定:成功时 `msg` 为 `success`(查询类或无需额外提示的更新),或可直接展示的操作提示(`添加成功`、`修改成功`、`删除成功`、`账号已注销`);`data` 承载业务数据,无返回值时为 `null`.
 
 **分页响应体**
 
@@ -174,9 +189,11 @@
 | 401    | 未登录 / token 无效或过期  | 空                             |
 | 404    | 路径不存在                 | 默认错误结构                   |
 | 405    | 请求方法不支持             | 默认错误结构                   |
-| 500    | 未捕获异常                 | 参考实现会包装成 `code = 1`    |
+| 500    | 容器级错误(如路由不存在、请求体无法解析) | 默认错误结构;被全局异常处理器捕获时仍为 200 + code = 1 |
 
 约定:业务错误一律 **HTTP 200 + code = 1**,前端拦截器只判断 `code !== 0`.不要用 4xx/5xx 表达业务错误.
+
+> 参考实现把所有异常交给 `@ExceptionHandler(Exception.class)`,未捕获异常也会变成 200 + code = 1.若确实需要 500,请显式加 `@ResponseStatus`,并保证响应体仍是 `Result`,否则前端只能提示「网络异常」.
 
 ### 2.6 参数校验规则
 
@@ -184,6 +201,7 @@
 | ------------------------ | ------------------------ | ---------------------------------------------------- |
 | `username`               | `^\S{5,16}$`             | 5 — 16 位,不含空白,全站唯一                          |
 | `password`               | `^\S{5,16}$`             | 5 — 16 位,不含空白                                   |
+| `rePassword`             | 与 `password` 相同       | 注册时可选,传了必须一致                              |
 | `nickname`               | `^\S{1,10}$`             | 1 — 10 位,不含空白,非空                              |
 | `email`                  | `@Email`                 | 合法邮箱,允许为空                                    |
 | `article.title`          | `^\S{1,20}$`             | 1 — 20 位,不含空白                                   |
@@ -195,6 +213,8 @@
 | `category.categoryAlias` | `@NotEmpty`              | 1 — 32 字符                                          |
 
 校验失败统一返回 `code = 1`,`msg` 为校验消息(多个字段失败时以 `; ` 拼接).
+
+> 注意:参考实现用 `^\S{1,20}$` 校验标题、`^\S{1,10}$` 校验昵称,会拒绝任何空白,像「Vue 3 入门」「张 三」都提交不了.若要支持空格,改为 `^.{1,20}$` / `^.{1,10}$`,并在 Service 层 `trim()` 后判空.
 
 ---
 
@@ -303,7 +323,8 @@
 | 字段     | 类型   | 必填 | 规则               | 说明                       |
 | -------- | ------ | ---- | ------------------ | -------------------------- |
 | username | string | 是   | 5 — 16 位,不含空白 | 全站唯一                   |
-| password | string | 是   | 5 — 16 位,不含空白 | 明文提交,服务端 MD5 后入库 |
+| password   | string | 是   | 5 — 16 位,不含空白 | 明文提交,服务端 MD5 后入库 |
+| rePassword | string | 否   | 与 `password` 相同 | 确认密码,传了必须一致      |
 
 **请求示例**
 
@@ -332,11 +353,15 @@
 | 用户名格式不合法     | 1    | 用户名长度必须为5-16位且不含空格 |
 | 密码格式不合法       | 1    | 密码长度必须为5-16位且不含空格   |
 | 请求体为空或字段缺失 | 1    | 用户名不能为空 / 密码不能为空    |
+| 两次密码不一致       | 1    | 两次密码不一致                   |
 
 **说明**
 
 - 注册只写入 `username`、`password`,`nickname`、`email`、`user_pic` 使用数据库默认值 `""`,后续通过 `PUT /user/update` 完善.
 - 注册成功不返回 token,前端随后调用登录接口.
+- 先查用户名再插入存在并发窗口,建议同时捕获唯一键冲突(`DuplicateKeyException`),统一返回「用户名已存在」.
+- 确认密码是**前端防手误校验**:现有登录页有「确认密码」输入框,但只在本地比较,`submitRegister` 只提交 `username` 和 `password`。因此本接口把 `rePassword` 定义为可选:传了就校验一致,不传则跳过,避免与现有前端不兼容。
+- 若需要服务端强校验:前端 `RegisterPayload` 与 `submitRegister` 同步传入 `rePassword`,后端再把该字段改为必填,不一致时返回「两次密码不一致」。
 
 ---
 
@@ -464,6 +489,7 @@
 **说明**
 
 - 只更新 `nickname`、`email`(以及 `update_time`),用户名不可修改.
+- 这是全量更新:即使只改昵称,也要把 `email` 原值一起传;`email` 传 `null` 会把邮箱清空(数据库列允许 NULL).
 - 密码修改必须走 `PATCH /user/updatePwd`,此接口忽略 `password`.
 
 ---
@@ -504,6 +530,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 - 建议先调用 `POST /upload/image` 拿到地址,再调用本接口.
 - 参考实现用 `@URL` 校验,校验异常可能被全局兜底;新实现建议显式处理 `ConstraintViolationException` 并返回上述提示.
+- `@URL` 默认不限定协议,`ftp` 等也可能通过;本文档要求只接受 `http(s)`,实现时用 `@Pattern` 或自定义校验收紧.
 
 ---
 
@@ -575,6 +602,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 - 事务内按外键依赖顺序删除:自己的文章 → 引用了自己分类的文章(兜底)→ 自己的分类 → 用户.
 - 操作不可恢复,前端需清除本地 token 并跳转登录页.
+- 注销后旧 token 在过期前仍能通过签名校验;`userInfo` 应返回 401,或由拦截器校验用户是否仍存在,避免「已注销账号还能调接口」.
 
 ---
 
@@ -699,7 +727,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 **说明**
 
 - `createUser`、`createTime`、`updateTime` 由服务端写入.
-- 数据库未加「用户 + 分类名」唯一索引,建议在 Service 层校验重复.
+- 数据库未加「用户 + 分类名」唯一索引,建议在 Service 层校验重复;`@NotEmpty` 会放过纯空格,需 `trim()` 后判空,并捕获唯一键冲突兜底.
 
 ---
 
@@ -739,13 +767,14 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 | 场景                       | code | msg                                 |
 | -------------------------- | ---- | ----------------------------------- |
-| 缺少 id                    | 1    | 分类不存在或无权修改                |
+| 缺少 id                    | 1    | 参数校验失败(id 不能为空)          |
 | 分类不存在或不属于当前用户 | 1    | 分类不存在或无权修改                |
 | 名称或别名为空             | 1    | 分类名称不能为空 / 分类别名不能为空 |
 
 **说明**
 
 - 归属条件 `create_user = 当前用户ID` 必须出现在 `where` 中,更新 0 行即视为无权限.
+- `id` 上的 `@NotNull(groups = Update.class)` 会在进入方法前拦截,不会执行到 SQL;所以「缺少 id」要单独给参数校验提示,不能复用「分类不存在或无权修改」.
 
 ---
 
@@ -835,7 +864,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 | 状态为空                   | 1    | 文章状态不能为空              |
 | 状态非枚举值               | 1    | 文章状态只能是 已发布 或 草稿 |
 | 分类不存在或不属于当前用户 | 1    | 分类不存在或无权使用          |
-| 缺少 categoryId            | 1    | 参数校验失败                  |
+| 缺少 categoryId            | 1    | 参数校验失败(categoryId 不能为空) |
 
 **说明**
 
@@ -928,6 +957,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 - 允许调整分类,但只能选自己的分类.
 - 更新语句必须带 `where id = ? and create_user = ?`,影响行数为 0 返回业务错误.
+- 全量更新:未传 `coverImg` 会被写成 `null`,触发 `cover_img NOT NULL`;不设封面请传 `""`.
 
 ---
 
@@ -1055,6 +1085,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 - 只返回 `state = '已发布'` 的文章,跨用户,按 `update_time desc` 排序.
 - join `category` 和 `user`,直接给出 `categoryName`、`createUserName`,前端不用再换名字.
 - 数据量大时不要使用本接口,改用 `P-01` 分页.
+- 该接口是参考实现遗留的「全量」接口,现有前端 `all.vue` 依赖它在本地搜索/分页;新门户请改用 `P-01`,确认无老页面依赖后可标记废弃.
 
 ---
 
@@ -1133,6 +1164,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 | ----------- | ---- | ----------------- |
 | ids 为空    | 1    | ids不能为空       |
 | 超过 100 个 | 1    | 单次最多删除100条 |
+| ids 含非数字 | 1    | ids格式不正确     |
 
 **说明**
 
@@ -1249,6 +1281,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 - 查询条件:`id = ? and state = '已发布'`,草稿对游客不可见.
 - 每次成功访问执行 `view_count = view_count + 1`;学习项目可直接自增,生产可按 IP/用户去重或异步统计.
+- 若实现 P2 互动,建议同时返回 `likeCount`、`favoriteCount`(游客只读),否则游客看不到点赞/收藏数;登录用户是否点过赞仍由 `X-08` 返回.
 
 ---
 
@@ -1364,6 +1397,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 **说明**
 
 - 返回的 `url` 可直接用于 `article.coverImg` 或 `PATCH /user/updateAvatar`.
+- 域名应取自配置(如 `app.upload.base-url`),不要硬编码 `localhost`;生产改为 CDN 或对象存储域名,数据库存完整 URL 还是相对路径要和前端约定一致.
 - 文件名必须重新生成(UUID),禁止使用客户端原始文件名,防止路径穿越.
 - 需在 WebMvc 配置中把 `/uploads/**` 映射到磁盘目录,并在拦截器白名单放行,否则图片请求会被 401.
 
@@ -1402,12 +1436,24 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
       {
         "id": 1,
         "articleId": 77,
-        "parentId": null,
         "content": "写得很清楚,收藏了.",
         "userId": 4,
         "username": "jeangjia",
         "userPic": "https://example.com/a.png",
-        "createTime": "2026-12-01 10:20:30"
+        "createTime": "2026-12-01 10:20:30",
+        "replies": [
+          {
+            "id": 2,
+            "articleId": 77,
+            "parentId": 1,
+            "content": "同感.",
+            "userId": 5,
+            "username": "lisi2026",
+            "userPic": "",
+            "createTime": "2026-12-01 10:25:00",
+            "replies": []
+          }
+        ]
       }
     ]
   }
@@ -1416,8 +1462,9 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 
 **说明**
 
-- 仅返回已发布文章的评论,按 `create_time asc` 排序(楼层顺序).
-- `parentId` 不为空表示回复,前端可自行组装成树.
+- 只分页**一级评论**(`parent_id is null`),按 `create_time asc`;每条一级评论用 `replies` 数组返回其回复(按时间升序,项目简化不再二级分页),前端直接渲染两层,避免跨页拼树.
+- 文章不存在或为草稿时返回空的分页结果,不报错;`articleId` 缺失或类型错误返回 `code = 1`,提示「文章id不能为空」.
+- `parentId` 为 `null` 时会被 `non_null` 序列化策略省略(见 §13.6),前端按 `undefined` 处理.
 
 #### X-02 发表评论 `P2`
 
@@ -1450,6 +1497,8 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 | 内容超长           | 1    | 评论内容不能超过500字 |
 | 父评论不存在       | 1    | 父评论不存在          |
 
+> 只支持两级:回复的 `parentId` 必须是一级评论 ID;传二级评论 ID 时,服务端归一到它所属的一级评论.
+
 #### X-03 删除评论 `P2`
 
 `DELETE /comment?id=2` · 需要登录
@@ -1467,7 +1516,7 @@ PATCH /user/updateAvatar?avatarUrl=https%3A%2F%2Fpicsum.photos%2Fseed%2Favatar%2
 **说明**
 
 - 仅评论作者本人可删除;可选扩展为文章作者也可删除自己文章下的评论.
-- 删除一级评论时,其回复由 `parent_id` 外键或业务逻辑一并处理(建议保留回复并显示「该评论已删除」).
+- 删除一级评论时,其下回复由 `parent_id` 自引用外键 `ON DELETE CASCADE` 一并删除;若改为逻辑删除,则保留回复并显示「该评论已删除」.
 
 ### 11.2 点赞与收藏
 
@@ -1614,7 +1663,7 @@ GET  /article/list?pageNum=1   # 我的文章列表
 ### 12.2 发布一篇文章
 
 ```
-GET  /article/listAll          # 可选:参考他人已发布文章
+GET  /article/public/list      # 可选:参考他人已发布文章(P-01)
 GET  /category                 # 选择分类(categoryId 必须属于自己)
 POST /upload/image             # 可选:上传封面,拿到 url
 POST /article                  # 提交 title/content/coverImg/state/categoryId
@@ -1661,21 +1710,22 @@ public static final int FAIL = 0;
 
 方向相反,会导致前端把所有成功响应当失败.实现时必须改为 `SUCCESS = 0`、`FAIL = 1`,并保证 `Result.success()` 使用成功码.
 
-### 13.2 Authorization 不要加 Bearer
+### 13.2 Authorization 用 Bearer,兼容裸 token
 
-前端写入的是原始 token:
+前端目前写入的是原始 token:
 
 ```ts
 config.headers.Authorization = token
 ```
 
-拦截器也直接 `request.getHeader("Authorization")` 后交给 JWT 解析.若后端按 `Bearer ` 前缀解析,需要同步修改前端;两边必须一致.
+主流写法是 `Authorization: Bearer <token>`.后端解析时用 `token.replaceFirst("^Bearer\\s+", "")` 去掉可选前缀,这样现有前端不用改,新客户端也能按标准传;若要统一成 Bearer,只需在 `src/utils/request.ts` 里拼一次前缀.
 
 ### 13.3 数据隔离
 
 - `createUser`、`userId` 一律从 token 载荷获取,**不要从请求体读取**.
 - 所有 update/delete 的 `where` 都要带归属条件,用影响行数判断是否成功.
 - 分类归属校验:新增/修改文章时先确认 `categoryId` 属于当前用户,否则返回「分类不存在或无权使用」,避免外键报错和挂到他人分类下.
+- 拦截器要在 `afterCompletion` 里 `ThreadLocalUtil.remove()`,否则线程池复用会串用户数据.
 
 ### 13.4 分页边界
 
@@ -1692,7 +1742,7 @@ config.headers.Authorization = token
 
 ### 13.6 空值序列化
 
-`backend` 的 `application.yml` 配置了 `spring.jackson.default-property-inclusion: non_null`,`data` 为 `null` 时该字段不会出现在 JSON 中.现有前端只判断 `body.code`,不受影响;若希望响应结构固定,改为 `always` 或成功时返回 `{}`.
+`backend` 的 `application.yml` 配置了 `spring.jackson.default-property-inclusion: non_null`,`data`、`parentId` 等值为 `null` 的字段都不会出现在 JSON 中.现有前端只判断 `body.code`,不受影响;若希望响应结构固定、字段始终存在,改为 `always`.
 
 ### 13.7 外键与删除顺序
 
@@ -1705,6 +1755,7 @@ config.headers.Authorization = token
 - 重新生成文件名,校验扩展名与大小;不要信任 `Content-Type`.
 - `/uploads/**` 必须在拦截器白名单中放行,否则 `<img>` 请求会被 401.
 - 生产环境建议改用对象存储,接口返回的仍是 `url` 字符串,前端无需改动.
+- 仅靠业务校验不够:Spring Boot 默认单文件上限 1MB,需配置 `spring.servlet.multipart.max-file-size=5MB`、`spring.servlet.multipart.max-request-size=6MB`,并捕获 `MaxUploadSizeExceededException` 返回统一提示.
 
 ### 13.9 校验异常处理
 
@@ -1712,16 +1763,28 @@ config.headers.Authorization = token
 
 | 异常                              | 触发场景                                        |
 | --------------------------------- | ----------------------------------------------- |
-| `MethodArgumentNotValidException` | `@RequestBody @Validated` 校验失败              |
-| `ConstraintViolationException`    | `@RequestParam` 上的 `@URL`、`@NotBlank` 等失败 |
-| `DataIntegrityViolationException` | 外键、唯一索引冲突                              |
-| `Exception`                       | 兜底,记录日志并返回友好提示,不要回传堆栈        |
+| `MethodArgumentNotValidException` | `@RequestBody @Validated` 校验失败 |
+| `ConstraintViolationException` | `@RequestParam` 上的 `@URL`、`@NotBlank` 等失败 |
+| `MissingServletRequestParameterException` | 缺少必填的 `@RequestParam`(如 `id`) |
+| `MethodArgumentTypeMismatchException` | 参数类型不匹配(如 `id=abc`) |
+| `HttpMessageNotReadableException` | 请求体不是合法 JSON |
+| `DataIntegrityViolationException` | 外键、唯一索引冲突 |
+| `Exception` | 兜底,记录日志并返回友好提示,不要回传堆栈 |
 
 ### 13.10 跨域与代理
 
 - 开发环境用 Vite 代理 `/api`,一般无需 CORS.
 - 若前端直连 8080,需配置 `@CrossOrigin` 或全局 CORS;参考实现只在 `ArticleController` 上加了 `@CrossOrigin`,用户和分类接口依赖代理.
+- 直连 8080 时,拦截器必须放行 `OPTIONS` 预检请求,否则浏览器跨域请求会在预检阶段收到 401.
 - 生产环境用 Nginx 统一反向代理,前端 `VITE_API_BASE_URL` 改为真实域名.
+
+### 13.11 安全与令牌
+
+- 密码使用无盐 MD5,只适合学习项目;生产环境改用 BCrypt/Argon2,并加盐、提高计算成本.
+- JWT 密钥不要像参考实现那样硬编码在 `JwtUtil`,应通过环境变量注入并定期轮换.
+- 注销账号后,旧 token 在过期前仍能通过签名校验;敏感接口应校验用户是否仍然存在,或引入 token 黑名单/用户版本号.
+- 登录接口建议增加失败次数限制,防止撞库;文章正文若按 HTML 渲染,需做 XSS 过滤.
+- 生产环境必须启用 HTTPS,否则密码和 token 都以明文经过网络.
 
 ---
 
@@ -1762,7 +1825,8 @@ CREATE TABLE `comment` (
   KEY `idx_comment_user` (`user_id`),
   KEY `idx_comment_parent` (`parent_id`),
   CONSTRAINT `fk_comment_article` FOREIGN KEY (`article_id`) REFERENCES `article` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_comment_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_comment_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_comment_parent` FOREIGN KEY (`parent_id`) REFERENCES `comment` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文章评论表';
 ```
 
@@ -1860,35 +1924,27 @@ CREATE TABLE `article_favorite` (
 
 > Windows 下 PowerShell 的 `curl` 是 `Invoke-WebRequest` 别名,请使用 `curl.exe`.
 
-```bash
-# 1. 注册
-curl.exe -X POST http://localhost:8080/user/register \
-  -H "Content-Type: application/json" \
-  -d "{\"username\":\"jeang\",\"password\":\"123456\"}"
+```powershell
+# 1. 注册(PowerShell 用单引号包 JSON,避免反斜杠转义)
+curl.exe -X POST http://localhost:8080/user/register -H "Content-Type: application/json" -d '{"username":"jeang","password":"123456"}'
 
 # 2. 登录,复制返回的 data 作为后续 token
-curl.exe -X POST http://localhost:8080/user/login \
-  -H "Content-Type: application/json" \
-  -d "{\"username\":\"jeang\",\"password\":\"123456\"}"
+curl.exe -X POST http://localhost:8080/user/login -H "Content-Type: application/json" -d '{"username":"jeang","password":"123456"}'
 
 # 3. 我的文章分页
-curl.exe "http://localhost:8080/article/list?pageNum=1&pageSize=10" \
-  -H "Authorization: <token>"
+curl.exe "http://localhost:8080/article/list?pageNum=1&pageSize=10" -H "Authorization: <token>"
 
 # 4. 新增文章
-curl.exe -X POST http://localhost:8080/article \
-  -H "Content-Type: application/json" \
-  -H "Authorization: <token>" \
-  -d "{\"title\":\"测试文章\",\"content\":\"正文\",\"coverImg\":\"\",\"state\":\"草稿\",\"categoryId\":36}"
+curl.exe -X POST http://localhost:8080/article -H "Content-Type: application/json" -H "Authorization: <token>" -d '{"title":"测试文章","content":"正文","coverImg":"","state":"草稿","categoryId":36}'
 
 # 5. 上传图片
-curl.exe -X POST http://localhost:8080/upload/image \
-  -H "Authorization: <token>" \
-  -F "file=@C:/Users/1900/Pictures/demo.png"
+curl.exe -X POST http://localhost:8080/upload/image -H "Authorization: <token>" -F "file=@C:/Users/1900/Pictures/demo.png"
 
 # 6. 门户列表(无需 token)
 curl.exe "http://localhost:8080/article/public/list?pageNum=1&pageSize=10&sort=latest"
 ```
+
+> 示例按 PowerShell 7 编写,JSON 用单引号包裹且不含空格;cmd 用户请把外层单引号换成双引号,并将内部双引号写成 `\"`.请求体含空格时建议改用 `--data-raw` 或 Postman/Apifox.
 
 ---
 
@@ -1897,3 +1953,5 @@ curl.exe "http://localhost:8080/article/public/list?pageNum=1&pageSize=10&sort=l
 | 版本 | 日期       | 说明                                                                 |
 | ---- | ---------- | -------------------------------------------------------------------- |
 | v1.0 | 2026-12-11 | 首版:覆盖用户、分类、文章核心接口,新增门户、统计、上传及可选扩展接口 |
+| v1.1 | 2026-12-12 | 整体核对:统一成功提示语义,修正缺失 id、评论分页、空值序列化、上传域名与 curl 示例等问题 |
+| v1.2 | 2026-12-12 | 按主流约定补充设计原则;鉴权改为 Bearer 并兼容裸 token |

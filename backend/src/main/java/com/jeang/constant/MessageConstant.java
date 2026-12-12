@@ -16,4 +16,13 @@ public class MessageConstant {
     public static final String OLD_PASSWORD_ERROR = "旧密码不正确";
 
     public static final String NOT_LOGIN = "未登录或登录已过期";
+
+    public static final String CATEGORY_ADD_SUCCESS = "添加分类成功";
+    public static final String CATEGORY_UPDATE_SUCCESS = "更新分类成功";
+    public static final String CATEGORY_DELETE_SUCCESS = "删除分类成功";
+
+    public static final String CATEGORY_NOT_FOUND = "分类不存在";
+    public static final String CATEGORY_NO_PERMISSION = "无权操作该分类";
+    public static final String CATEGORY_NAME_EXISTS = "分类名称已存在";
+    public static final String CATEGORY_HAS_ARTICLE = "该分类下还有文章，无法删除";
 }

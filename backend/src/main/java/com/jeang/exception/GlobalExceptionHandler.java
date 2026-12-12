@@ -1,0 +1,91 @@
+package com.jeang.exception;
+
+import com.jeang.constant.MessageConstant;
+import com.jeang.constant.ResultCodeConstant;
+import com.jeang.result.Result;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.stream.Collectors;
+
+/**
+ * 全局异常处理
+ * <p>
+ * 前端约定：HTTP 200 + code != 0 表示业务失败，
+ * 所以这里统一返回 Result，不修改 HTTP 状态码（401 除外，留给登录拦截器）。
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /**
+     * 参数校验失败，如 @Valid 校验 DTO 不通过
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Result<Void> handleMethodArgumentNotValid(MethodArgumentNotValidException e) {
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .collect(Collectors.joining("; "));
+        log.warn("参数校验失败: {}", msg);
+        return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 方法级参数校验失败，如 @RequestParam 上的 @NotBlank / @URL
+     * （类上标了 @Validated 时由 Spring 代理抛出）
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public Result<Void> handleConstraintViolation(ConstraintViolationException e) {
+        String msg = e.getConstraintViolations().stream()
+                .map(ConstraintViolation::getMessage)
+                .collect(Collectors.joining("; "));
+        log.warn("参数校验失败: {}", msg);
+        return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 请求体格式错误，如 JSON 语法错误、字段类型不匹配
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<Void> handleHttpMessageNotReadable(HttpMessageNotReadableException e) {
+        log.warn("请求体解析失败: {}", e.getMessage());
+        return Result.fail(ResultCodeConstant.FAIL, "请求参数格式错误");
+    }
+
+    /**
+     * 业务异常，如用户名已被占用
+     */
+    @ExceptionHandler(BusinessException.class)
+    public Result<Void> handleBusinessException(BusinessException e) {
+        log.warn("业务异常: {}", e.getMessage());
+        return Result.fail(ResultCodeConstant.FAIL, e.getMessage());
+    }
+
+    /**
+     * 唯一键冲突，目前主要是用户名重复注册
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<Void> handleDuplicateKey(DuplicateKeyException e) {
+        log.warn("唯一键冲突: {}", e.getMessage());
+        String msg = e.getMessage() != null && e.getMessage().contains("uk_user_username")
+                ? MessageConstant.REGISTER_FAIL
+                : MessageConstant.OPERATION_FAIL;
+        return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 兜底：未预料的异常一律记录堆栈，对外只返回通用提示
+     */
+    @ExceptionHandler(Exception.class)
+    public Result<Void> handleException(Exception e) {
+        log.error("系统异常", e);
+        return Result.fail(ResultCodeConstant.FAIL, MessageConstant.OPERATION_FAIL);
+    }
+}

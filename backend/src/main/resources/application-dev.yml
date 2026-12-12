@@ -15,3 +15,8 @@ mybatis-plus:
 logging:
   level:
     com.jeang: debug
+
+# 开发环境放行接口文档（/doc.html），生产环境在 application-prod.yml 中关闭
+app:
+  api-docs:
+    enabled: true

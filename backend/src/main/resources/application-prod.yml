@@ -30,6 +30,11 @@ mybatis-plus:
     # 生产环境关闭控制台 SQL 打印
     log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
 
+# 生产环境不暴露接口文档，拦截器会把文档路径一并拦成 401
+app:
+  api-docs:
+    enabled: false
+
 logging:
   level:
     root: info

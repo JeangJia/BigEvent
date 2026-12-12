@@ -1,12 +1,117 @@
 package com.jeang.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.jeang.constant.MessageConstant;
+import com.jeang.context.BaseContext;
+import com.jeang.exception.BusinessException;
 import com.jeang.mapper.UserMapper;
+import com.jeang.pojo.dto.LoginUserDTO;
+import com.jeang.pojo.dto.RegisterUserDTO;
+import com.jeang.pojo.dto.UpdateUserDTO;
+import com.jeang.pojo.dto.UpdateUserPasswordDTO;
+import com.jeang.pojo.entity.User;
+import com.jeang.pojo.vo.UserVO;
 import com.jeang.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.jeang.utils.JwtUtil;
+import com.jeang.utils.Md5Util;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
-    @Autowired
-    private UserMapper userMapper;
+
+    private final UserMapper userMapper;
+
+    @Override
+    public void register(RegisterUserDTO dto) {
+        if (userMapper.exists(Wrappers.<User>lambdaQuery().eq(User::getUsername, dto.getUsername()))) {
+            log.warn("注册失败，用户名已存在: {}", dto.getUsername());
+            throw new BusinessException(MessageConstant.REGISTER_FAIL);
+        }
+        User user = new User();
+        BeanUtils.copyProperties(dto, user);
+        user.setPassword(Md5Util.encrypt(dto.getPassword()));
+        LocalDateTime now = LocalDateTime.now();
+        user.setCreateTime(now);
+        user.setUpdateTime(now);
+
+        userMapper.insert(user);
+        log.info("注册成功，userId={}, username={}", user.getId(), user.getUsername());
+    }
+
+    @Override
+    public String login(LoginUserDTO dto) {
+        User user = findByUsername(dto.getUsername());
+        if (user == null || !Md5Util.matches(dto.getPassword(), user.getPassword())) {
+            log.warn("登录失败，用户名或密码错误: {}", dto.getUsername());
+            throw new BusinessException(MessageConstant.LOGIN_FAIL);
+        }
+        return JwtUtil.genToken(Map.of("userId", user.getId(), "username", user.getUsername()));
+    }
+
+    @Override
+    public UserVO getUserInfo(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(MessageConstant.NOT_LOGIN);
+        }
+        UserVO vo = new UserVO();
+        BeanUtils.copyProperties(user, vo);
+        return vo;
+    }
+
+    @Override
+    public void updateUserInfo(UpdateUserDTO dto) {
+        User user = currentUser();
+        BeanUtils.copyProperties(dto, user);
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
+    }
+
+    @Override
+    public void updatePassword(UpdateUserPasswordDTO dto) {
+        // 纯参数校验放在查库之前
+        if (!dto.getNewPwd().equals(dto.getRePwd())) {
+            throw new BusinessException(MessageConstant.PASSWORD_NOT_MATCH);
+        }
+        User user = currentUser();
+        if (!Md5Util.matches(dto.getOldPwd(), user.getPassword())) {
+            throw new BusinessException(MessageConstant.OLD_PASSWORD_ERROR);
+        }
+        user.setPassword(Md5Util.encrypt(dto.getNewPwd()));
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
+        log.info("修改密码成功，userId={}", user.getId());
+    }
+
+    @Override
+    public void updateUserAvatar(String url) {
+        User user = currentUser();
+        user.setUserPic(url);
+        user.setUpdateTime(LocalDateTime.now());
+        userMapper.updateById(user);
+        log.info("修改头像成功，userId={}", user.getId());
+    }
+
+    /**
+     * 取当前登录用户，取不到说明账号已被删除或 token 已失效
+     */
+    private User currentUser() {
+        User user = userMapper.selectById(BaseContext.getCurrentId());
+        if (user == null) {
+            throw new BusinessException(MessageConstant.NOT_LOGIN);
+        }
+        return user;
+    }
+
+    private User findByUsername(String username) {
+        return userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
+    }
 }

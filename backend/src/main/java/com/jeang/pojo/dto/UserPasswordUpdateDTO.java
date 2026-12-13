@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class UpdateUserPasswordDTO {
+public class UserPasswordUpdateDTO {
 
     @NotBlank(message = "旧密码不能为空")
     private String oldPwd;

@@ -2,10 +2,10 @@ package com.jeang.controller;
 
 import com.jeang.constant.MessageConstant;
 import com.jeang.context.BaseContext;
-import com.jeang.pojo.dto.LoginUserDTO;
-import com.jeang.pojo.dto.RegisterUserDTO;
-import com.jeang.pojo.dto.UpdateUserDTO;
-import com.jeang.pojo.dto.UpdateUserPasswordDTO;
+import com.jeang.pojo.dto.UserLoginDTO;
+import com.jeang.pojo.dto.UserRegisterDTO;
+import com.jeang.pojo.dto.UserUpdateDTO;
+import com.jeang.pojo.dto.UserPasswordUpdateDTO;
 import com.jeang.pojo.vo.UserVO;
 import com.jeang.result.Result;
 import com.jeang.service.UserService;
@@ -38,7 +38,7 @@ public class UserController {
      */
     @PostMapping("/register")
     @Operation(summary = "注册用户")
-    public Result<Void> register(@Valid @RequestBody RegisterUserDTO dto) {
+    public Result<Void> register(@Valid @RequestBody UserRegisterDTO dto) {
         log.info("注册用户: {}", dto.getUsername());
         userService.register(dto);
         return Result.successMsg(MessageConstant.REGISTER_SUCCESS);
@@ -52,7 +52,7 @@ public class UserController {
      */
     @PostMapping("/login")
     @Operation(summary = "登录用户")
-    public Result<String> login(@Valid @RequestBody LoginUserDTO dto) {
+    public Result<String> login(@Valid @RequestBody UserLoginDTO dto) {
         log.info("登录用户: {}", dto.getUsername());
         return Result.success(MessageConstant.LOGIN_SUCCESS, userService.login(dto));
     }
@@ -90,7 +90,7 @@ public class UserController {
      */
     @PutMapping("/update")
     @Operation(summary = "更新用户信息")
-    public Result<Void> updateUserInfo(@Valid @RequestBody UpdateUserDTO dto) {
+    public Result<Void> updateUserInfo(@Valid @RequestBody UserUpdateDTO dto) {
         log.info("更新用户信息: {}", dto);
         userService.updateUserInfo(dto);
         return Result.successMsg(MessageConstant.OPERATION_SUCCESS);
@@ -126,7 +126,7 @@ public class UserController {
      */
     @PatchMapping("/updatePwd")
     @Operation(summary = "更新用户密码")
-    public Result<Void> updateUserPassword(@Valid @RequestBody UpdateUserPasswordDTO dto) {
+    public Result<Void> updateUserPassword(@Valid @RequestBody UserPasswordUpdateDTO dto) {
         log.info("修改密码，userId={}", BaseContext.getCurrentId());
         userService.updatePassword(dto);
         return Result.successMsg(MessageConstant.PASSWORD_UPDATE_SUCCESS);

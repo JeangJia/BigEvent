@@ -5,8 +5,8 @@ import com.jeang.constant.MessageConstant;
 import com.jeang.context.BaseContext;
 import com.jeang.exception.BusinessException;
 import com.jeang.mapper.CategoryMapper;
-import com.jeang.pojo.dto.AddCategoryDTO;
-import com.jeang.pojo.dto.UpdateCategoryDTO;
+import com.jeang.pojo.dto.CategoryAddDTO;
+import com.jeang.pojo.dto.CategoryUpdateDTO;
 import com.jeang.pojo.entity.Category;
 import com.jeang.service.CategoryService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +39,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
-    public void addCategory(AddCategoryDTO dto) {
+    public void addCategory(CategoryAddDTO dto) {
         Long currentId = BaseContext.getCurrentId();
         checkNameDuplicate(currentId, dto.getCategoryName(), null);
 
@@ -55,7 +55,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
-    public void updateCategory(UpdateCategoryDTO dto) {
+    public void updateCategory(CategoryUpdateDTO dto) {
         Category category = checkOwner(categoryMapper.selectById(dto.getId()));
         checkNameDuplicate(category.getCreateUser(), dto.getCategoryName(), dto.getId());
 

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class AddCategoryDTO {
+public class CategoryAddDTO {
 
     @NotBlank(message = "分类名称不能为空")
     @Size(max = 32, message = "分类名称不能超过 32 个字符")

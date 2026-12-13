@@ -12,7 +12,7 @@ import lombok.ToString;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class RegisterUserDTO {
+public class UserRegisterDTO {
     @NotBlank(message = "用户名不能为空")
     @Size(min = 5, max = 16, message = "用户名长度必须在5-16之间")
     private String username;

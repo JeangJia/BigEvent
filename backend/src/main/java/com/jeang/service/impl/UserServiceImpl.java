@@ -5,10 +5,10 @@ import com.jeang.constant.MessageConstant;
 import com.jeang.context.BaseContext;
 import com.jeang.exception.BusinessException;
 import com.jeang.mapper.UserMapper;
-import com.jeang.pojo.dto.LoginUserDTO;
-import com.jeang.pojo.dto.RegisterUserDTO;
-import com.jeang.pojo.dto.UpdateUserDTO;
-import com.jeang.pojo.dto.UpdateUserPasswordDTO;
+import com.jeang.pojo.dto.UserLoginDTO;
+import com.jeang.pojo.dto.UserRegisterDTO;
+import com.jeang.pojo.dto.UserUpdateDTO;
+import com.jeang.pojo.dto.UserPasswordUpdateDTO;
 import com.jeang.pojo.entity.User;
 import com.jeang.pojo.vo.UserVO;
 import com.jeang.service.UserService;
@@ -30,7 +30,7 @@ public class UserServiceImpl implements UserService {
     private final UserMapper userMapper;
 
     @Override
-    public void register(RegisterUserDTO dto) {
+    public void register(UserRegisterDTO dto) {
         if (userMapper.exists(Wrappers.<User>lambdaQuery().eq(User::getUsername, dto.getUsername()))) {
             log.warn("注册失败，用户名已存在: {}", dto.getUsername());
             throw new BusinessException(MessageConstant.REGISTER_FAIL);
@@ -47,7 +47,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public String login(LoginUserDTO dto) {
+    public String login(UserLoginDTO dto) {
         User user = findByUsername(dto.getUsername());
         if (user == null || !Md5Util.matches(dto.getPassword(), user.getPassword())) {
             log.warn("登录失败，用户名或密码错误: {}", dto.getUsername());
@@ -68,7 +68,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public void updateUserInfo(UpdateUserDTO dto) {
+    public void updateUserInfo(UserUpdateDTO dto) {
         User user = currentUser();
         BeanUtils.copyProperties(dto, user);
         user.setUpdateTime(LocalDateTime.now());
@@ -76,7 +76,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public void updatePassword(UpdateUserPasswordDTO dto) {
+    public void updatePassword(UserPasswordUpdateDTO dto) {
         // 纯参数校验放在查库之前
         if (!dto.getNewPwd().equals(dto.getRePwd())) {
             throw new BusinessException(MessageConstant.PASSWORD_NOT_MATCH);

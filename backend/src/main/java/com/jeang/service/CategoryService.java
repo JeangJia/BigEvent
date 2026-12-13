@@ -1,7 +1,7 @@
 package com.jeang.service;
 
-import com.jeang.pojo.dto.AddCategoryDTO;
-import com.jeang.pojo.dto.UpdateCategoryDTO;
+import com.jeang.pojo.dto.CategoryAddDTO;
+import com.jeang.pojo.dto.CategoryUpdateDTO;
 import com.jeang.pojo.entity.Category;
 
 import java.util.List;
@@ -21,12 +21,12 @@ public interface CategoryService {
     /**
      * 添加分类
      */
-    void addCategory(AddCategoryDTO dto);
+    void addCategory(CategoryAddDTO dto);
 
     /**
      * 更新分类，会校验归属
      */
-    void updateCategory(UpdateCategoryDTO dto);
+    void updateCategory(CategoryUpdateDTO dto);
 
     /**
      * 删除分类，会校验归属；分类下还有文章时不允许删除

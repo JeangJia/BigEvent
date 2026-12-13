@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class UpdateUserDTO {
+public class UserUpdateDTO {
 
     @NotBlank(message = "昵称不能为空")
     @Size(min = 1, max = 10, message = "昵称长度必须在 1-10 之间")

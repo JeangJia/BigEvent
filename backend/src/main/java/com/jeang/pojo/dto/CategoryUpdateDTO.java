@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class UpdateCategoryDTO {
+public class CategoryUpdateDTO {
 
     @NotNull(message = "分类 ID 不能为空")
     private Long id;

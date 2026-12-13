@@ -1,8 +1,8 @@
 package com.jeang.controller;
 
 import com.jeang.constant.MessageConstant;
-import com.jeang.pojo.dto.AddCategoryDTO;
-import com.jeang.pojo.dto.UpdateCategoryDTO;
+import com.jeang.pojo.dto.CategoryAddDTO;
+import com.jeang.pojo.dto.CategoryUpdateDTO;
 import com.jeang.pojo.entity.Category;
 import com.jeang.result.Result;
 import com.jeang.service.CategoryService;
@@ -66,7 +66,7 @@ public class CategoryController {
      */
     @PostMapping
     @Operation(summary = "添加分类")
-    public Result<Void> addCategory(@Valid @RequestBody AddCategoryDTO dto) {
+    public Result<Void> addCategory(@Valid @RequestBody CategoryAddDTO dto) {
         log.info("添加分类: {}", dto);
         categoryService.addCategory(dto);
         return Result.successMsg(MessageConstant.CATEGORY_ADD_SUCCESS);
@@ -80,7 +80,7 @@ public class CategoryController {
      */
     @PutMapping
     @Operation(summary = "更新分类")
-    public Result<Void> updateCategory(@Valid @RequestBody UpdateCategoryDTO dto) {
+    public Result<Void> updateCategory(@Valid @RequestBody CategoryUpdateDTO dto) {
         log.info("更新分类: {}", dto);
         categoryService.updateCategory(dto);
         return Result.successMsg(MessageConstant.CATEGORY_UPDATE_SUCCESS);

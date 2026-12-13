@@ -25,4 +25,11 @@ public class MessageConstant {
     public static final String CATEGORY_NO_PERMISSION = "无权操作该分类";
     public static final String CATEGORY_NAME_EXISTS = "分类名称已存在";
     public static final String CATEGORY_HAS_ARTICLE = "该分类下还有文章，无法删除";
+
+    public static final String ARTICLE_ADD_SUCCESS = "新增文章成功";
+    public static final String ARTICLE_UPDATE_SUCCESS = "更新文章成功";
+    public static final String ARTICLE_DELETE_SUCCESS = "删除文章成功";
+
+    public static final String ARTICLE_NOT_FOUND = "文章不存在";
+    public static final String ARTICLE_NO_PERMISSION = "无权操作该文章";
 }

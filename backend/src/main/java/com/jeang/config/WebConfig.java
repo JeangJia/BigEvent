@@ -28,7 +28,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         List<String> excludes = new ArrayList<>();
-        // 登录、注册本身不需要登录态
+        // 不需要登录态
         excludes.add("/user/login");
         excludes.add("/user/register");
         // 文档路径仅在开启时放行，生产环境不暴露

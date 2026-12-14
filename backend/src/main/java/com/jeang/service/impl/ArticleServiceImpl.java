@@ -37,6 +37,12 @@ public class ArticleServiceImpl implements ArticleService {
 
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_BATCH_SIZE = 100;
+
+    /**
+     * 广场列表只展示已发布文章，草稿仅作者本人可见
+     */
+    private static final String STATE_PUBLISHED = "已发布";
 
     private final ArticleMapper articleMapper;
     private final CategoryMapper categoryMapper;
@@ -63,9 +69,9 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId, String state) {
-        // createUser 传 null 表示不限用户
-        return pageArticles(null, pageNum, pageSize, categoryId, state);
+    public PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId) {
+        // createUser 传 null 表示不限用户，状态固定为已发布，避免把他人草稿暴露出去
+        return pageArticles(null, pageNum, pageSize, categoryId, STATE_PUBLISHED);
     }
 
     @Override
@@ -99,6 +105,31 @@ public class ArticleServiceImpl implements ArticleService {
         article.setUpdateTime(LocalDateTime.now());
         articleMapper.updateById(article);
         log.info("更新文章状态成功，id={}, state={}", article.getId(), article.getState());
+    }
+
+    @Override
+    public int batchDeleteArticles(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException(MessageConstant.ARTICLE_BATCH_EMPTY);
+        }
+        if (ids.size() > MAX_BATCH_SIZE) {
+            throw new BusinessException(MessageConstant.ARTICLE_BATCH_TOO_MANY);
+        }
+
+        // 归属条件直接拼进 DELETE，避免删到别人的文章
+        int deleted = articleMapper.delete(Wrappers.<Article>lambdaQuery()
+                .in(Article::getId, ids)
+                .eq(Article::getCreateUser, BaseContext.getCurrentId()));
+
+        if (deleted == 0) {
+            // 全部 id 都不存在或不属于当前用户，不能给前端“删除成功”的错觉
+            throw new BusinessException(MessageConstant.ARTICLE_BATCH_NOTHING_DELETED);
+        }
+        if (deleted != ids.size()) {
+            log.warn("批量删除部分未命中，请求={}, 实际={}", ids.size(), deleted);
+        }
+        log.info("批量删除文章完成，请求={}, 实际={}", ids.size(), deleted);
+        return deleted;
     }
 
     /**

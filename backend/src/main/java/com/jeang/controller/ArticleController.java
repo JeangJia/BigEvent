@@ -11,15 +11,21 @@ import com.jeang.service.ArticleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/article")
 @Tag(name = "文章管理")
 @Slf4j
 @RequiredArgsConstructor
+@Validated
 public class ArticleController {
 
     private final ArticleService articleService;
@@ -101,24 +107,23 @@ public class ArticleController {
     }
 
     /**
-     * 分页查询所有文章
+     * 分页查询所有已发布文章
+     * <p>
+     * 只返回已发布文章，草稿仅作者本人可在 /article 里看到。
      *
      * @param pageNum    页码，默认 1
      * @param pageSize   每页条数，默认 10
      * @param categoryId 分类筛选，可选
-     * @param state      状态筛选，可选
      * @return 分页结果
      */
     @GetMapping("/listAll")
-    @Operation(summary = "分页查询所有文章")
+    @Operation(summary = "分页查询所有已发布文章")
     public Result<PageResult<ArticleVO>> listAllArticles(
             @RequestParam(value = "pageNum", required = false, defaultValue = "1") Integer pageNum,
             @RequestParam(value = "pageSize", required = false, defaultValue = "10") Integer pageSize,
-            @RequestParam(value = "categoryId", required = false) Long categoryId,
-            @RequestParam(value = "state", required = false) String state) {
-        log.info("分页查询所有文章，pageNum={}, pageSize={}, categoryId={}, state={}",
-                pageNum, pageSize, categoryId, state);
-        return Result.success(articleService.listAllArticles(pageNum, pageSize, categoryId, state));
+            @RequestParam(value = "categoryId", required = false) Long categoryId) {
+        log.info("分页查询所有已发布文章，pageNum={}, pageSize={}, categoryId={}", pageNum, pageSize, categoryId);
+        return Result.success(articleService.listAllArticles(pageNum, pageSize, categoryId));
     }
 
     /**
@@ -133,6 +138,26 @@ public class ArticleController {
         log.info("更新文章状态，dto={}", dto);
         articleService.updateArticleState(dto);
         return Result.successMsg(MessageConstant.ARTICLE_UPDATE_SUCCESS);
+    }
+
+    /**
+     * 批量删除文章
+     * <p>
+     * 接收方式：/article/batch?ids=45,46,47（也支持 ids=45&amp;ids=46 这种重复参数）。
+     *
+     * @param ids 文章 id 列表
+     * @return 实际删除的条数
+     */
+    @DeleteMapping("/batch")
+    @Operation(summary = "批量删除文章")
+    public Result<Integer> batchDeleteArticles(
+            @RequestParam(value = "ids", required = false)
+            @NotEmpty(message = "请选择要删除的文章")
+            @Size(max = 100, message = "一次最多删除 100 篇")
+            List<Long> ids) {
+        log.info("批量删除文章，ids={}", ids);
+        return Result.success(MessageConstant.ARTICLE_BATCH_DELETE_SUCCESS,
+                articleService.batchDeleteArticles(ids));
     }
 
 }

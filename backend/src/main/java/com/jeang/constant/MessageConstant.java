@@ -30,6 +30,13 @@ public class MessageConstant {
     public static final String ARTICLE_UPDATE_SUCCESS = "更新文章成功";
     public static final String ARTICLE_DELETE_SUCCESS = "删除文章成功";
 
+    public static final String ARTICLE_STATE_UPDATE_SUCCESS = "文章状态更新成功";
+    public static final String ARTICLE_BATCH_DELETE_SUCCESS = "批量删除成功";
+
     public static final String ARTICLE_NOT_FOUND = "文章不存在";
     public static final String ARTICLE_NO_PERMISSION = "无权操作该文章";
+
+    public static final String ARTICLE_BATCH_EMPTY = "请选择要删除的文章";
+    public static final String ARTICLE_BATCH_TOO_MANY = "一次最多删除 100 篇";
+    public static final String ARTICLE_BATCH_NOTHING_DELETED = "没有可删除的文章，或无权删除";
 }

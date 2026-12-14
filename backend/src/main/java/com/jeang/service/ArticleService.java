@@ -6,6 +6,8 @@ import com.jeang.pojo.dto.ArticleUpdateDTO;
 import com.jeang.pojo.vo.ArticleVO;
 import com.jeang.result.PageResult;
 
+import java.util.List;
+
 public interface ArticleService {
 
     /**
@@ -24,15 +26,13 @@ public interface ArticleService {
     PageResult<ArticleVO> listArticles(Integer pageNum, Integer pageSize, Long categoryId, String state);
 
     /**
-     * 分页查询所有用户的文章（广场/首页用）
+     * 分页查询所有用户已发布的文章（广场/首页用）
      *
      * @param pageNum    页码，从 1 开始
      * @param pageSize   每页条数
      * @param categoryId 分类筛选，可为空
-     * @param state      状态筛选，可为空
      */
-    PageResult<ArticleVO> listAllArticles
-    (Integer pageNum, Integer pageSize, Long categoryId, String state);
+    PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId);
 
     /**
      * 查询文章详情，不存在或不属于当前用户时抛 BusinessException
@@ -51,8 +51,14 @@ public interface ArticleService {
 
     /**
      * 更新文章状态
-     *
-     * @param dto
      */
     void updateArticleState(ArticleStateDTO dto);
+
+    /**
+     * 批量删除当前用户的文章
+     *
+     * @param ids 文章 id 列表
+     * @return 实际删除的条数
+     */
+    int batchDeleteArticles(List<Long> ids);
 }

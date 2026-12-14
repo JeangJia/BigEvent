@@ -184,8 +184,9 @@ class ArticleControllerTest {
     void listAllArticles() throws Exception {
         String tokenA = registerAndLogin("itest_at_l1");
         String tokenB = registerAndLogin("itest_at_l2");
-        addArticle(tokenA, addCategory(tokenA, "A 的分类", "a"), "A 的文章");
-        addArticle(tokenB, addCategory(tokenB, "B 的分类", "b"), "B 的文章");
+        // 必须是已发布，否则不会出现在 /listAll 结果里
+        addArticleWithState(tokenA, addCategory(tokenA, "A 的分类", "a"), "A 的文章", "已发布");
+        addArticleWithState(tokenB, addCategory(tokenB, "B 的分类", "b"), "B 的文章", "已发布");
 
         // 库里本来就有 db.sql 灌的文章，这里只断言两个用户的新文章都在结果中
         mockMvc.perform(get("/article/listAll").header("token", tokenA))
@@ -200,24 +201,63 @@ class ArticleControllerTest {
     }
 
     @Test
-    @DisplayName("所有文章支持按状态筛选")
-    void listAllArticlesFilterByState() throws Exception {
+    @DisplayName("所有文章列表只返回已发布，不暴露他人草稿")
+    void listAllOnlyPublished() throws Exception {
         String token = registerAndLogin("itest_at_l3");
         long categoryId = addCategory(token, "分类", "c");
         addArticle(token, categoryId, "草稿文章");
+        addArticleWithState(token, categoryId, "已发布文章", "已发布");
 
         // 用刚创建的分类限定范围，避免库里既有文章干扰断言
         mockMvc.perform(get("/article/listAll")
                         .param("categoryId", String.valueOf(categoryId))
-                        .param("state", "已发布")
                         .header("token", token))
-                .andExpect(jsonPath("$.data.total").value(0));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].title").value("已发布文章"));
+    }
 
-        mockMvc.perform(get("/article/listAll")
-                        .param("categoryId", String.valueOf(categoryId))
-                        .param("state", "草稿")
+    @Test
+    @DisplayName("批量删除返回实际删除条数")
+    void batchDeleteArticles() throws Exception {
+        String token = registerAndLogin("itest_at_b1");
+        long categoryId = addCategory(token, "分类", "c");
+        long firstId = addArticle(token, categoryId, "批量一");
+        long secondId = addArticle(token, categoryId, "批量二");
+
+        mockMvc.perform(delete("/article/batch")
+                        .param("ids", firstId + "," + secondId)
                         .header("token", token))
-                .andExpect(jsonPath("$.data.total").value(1));
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.msg").value("批量删除成功"))
+                .andExpect(jsonPath("$.data").value(2));
+
+        mockMvc.perform(get("/article").header("token", token))
+                .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    @DisplayName("批量删除未传 ids 时提示不能为空")
+    void batchDeleteWithoutIds() throws Exception {
+        String token = registerAndLogin("itest_at_b2");
+
+        mockMvc.perform(delete("/article/batch").header("token", token))
+                .andExpect(jsonPath("$.code").value(1))
+                .andExpect(jsonPath("$.msg").value("请选择要删除的文章"));
+    }
+
+    @Test
+    @DisplayName("批量删除全部无权或不存在时明确报错，不再假成功")
+    void batchDeleteNothingDeleted() throws Exception {
+        String tokenA = registerAndLogin("itest_at_b3");
+        String tokenB = registerAndLogin("itest_at_b4");
+        long categoryId = addCategory(tokenA, "分类", "c");
+        long articleId = addArticle(tokenA, categoryId, "A 的文章");
+
+        mockMvc.perform(delete("/article/batch")
+                        .param("ids", String.valueOf(articleId))
+                        .header("token", tokenB))
+                .andExpect(jsonPath("$.code").value(1))
+                .andExpect(jsonPath("$.msg").value("没有可删除的文章，或无权删除"));
     }
 
     @Test
@@ -260,8 +300,12 @@ class ArticleControllerTest {
     // ---------- 工具方法 ----------
 
     private String articleBody(String title, long categoryId) {
+        return articleBody(title, categoryId, "草稿");
+    }
+
+    private String articleBody(String title, long categoryId, String state) {
         return "{\"title\":\"" + title + "\",\"content\":\"内容\",\"coverImg\":\"https://x/a.png\","
-                + "\"state\":\"草稿\",\"categoryId\":" + categoryId + "}";
+                + "\"state\":\"" + state + "\",\"categoryId\":" + categoryId + "}";
     }
 
     private String registerAndLogin(String username) throws Exception {
@@ -295,10 +339,14 @@ class ArticleControllerTest {
     }
 
     private long addArticle(String token, long categoryId, String title) throws Exception {
+        return addArticleWithState(token, categoryId, title, "草稿");
+    }
+
+    private long addArticleWithState(String token, long categoryId, String title, String state) throws Exception {
         mockMvc.perform(post("/article")
                         .header("token", token)
                         .contentType(JSON)
-                        .content(articleBody(title, categoryId)))
+                        .content(articleBody(title, categoryId, state)))
                 .andExpect(jsonPath("$.code").value(0));
 
         MvcResult result = mockMvc.perform(get("/article").header("token", token)).andReturn();

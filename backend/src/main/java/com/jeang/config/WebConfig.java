@@ -31,6 +31,7 @@ public class WebConfig implements WebMvcConfigurer {
         // 不需要登录态
         excludes.add("/user/login");
         excludes.add("/user/register");
+        excludes.add("/comment/list");
         // 文档路径仅在开启时放行，生产环境不暴露
         if (apiDocsEnabled) {
             excludes.add("/doc.html");

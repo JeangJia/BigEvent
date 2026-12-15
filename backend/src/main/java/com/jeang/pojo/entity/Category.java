@@ -15,13 +15,18 @@ public class Category {
 
     private Long id;
 
+    // 分类名称
     private String categoryName;
 
+    // 分类别名
     private String categoryAlias;
 
+    // 创建用户id
     private Long createUser;
 
+    // 创建时间
     private LocalDateTime createTime;
 
+    // 更新时间
     private LocalDateTime updateTime;
 }

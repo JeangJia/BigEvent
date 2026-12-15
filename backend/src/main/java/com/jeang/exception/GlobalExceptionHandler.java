@@ -6,12 +6,15 @@ import com.jeang.result.Result;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.stream.Collectors;
 
@@ -48,6 +51,43 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("; "));
         log.warn("参数校验失败: {}", msg);
         return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 缺少必填的 @RequestParam，如缺少 id / articleId
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public Result<Void> handleMissingParameter(MissingServletRequestParameterException e) {
+        String name = e.getParameterName();
+        log.warn("缺少请求参数: {}", name);
+        String msg = switch (name) {
+            case "articleId" -> MessageConstant.ARTICLE_ID_EMPTY;
+            case "id" -> "id不能为空";
+            default -> name + "不能为空";
+        };
+        return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 请求参数类型不匹配，如 id=abc
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Result<Void> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String name = e.getName();
+        log.warn("请求参数类型不匹配: {}={}", name, e.getValue());
+        String msg = "articleId".equals(name)
+                ? MessageConstant.ARTICLE_ID_EMPTY
+                : "参数" + name + "格式不正确";
+        return Result.fail(ResultCodeConstant.FAIL, msg);
+    }
+
+    /**
+     * 数据完整性约束失败，如外键、唯一索引冲突
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public Result<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        log.warn("数据完整性约束失败: {}", e.getMessage());
+        return Result.fail(ResultCodeConstant.FAIL, MessageConstant.OPERATION_FAIL);
     }
 
     /**

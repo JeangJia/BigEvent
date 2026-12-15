@@ -39,4 +39,14 @@ public class MessageConstant {
     public static final String ARTICLE_BATCH_EMPTY = "请选择要删除的文章";
     public static final String ARTICLE_BATCH_TOO_MANY = "一次最多删除 100 篇";
     public static final String ARTICLE_BATCH_NOTHING_DELETED = "没有可删除的文章，或无权删除";
+
+    public static final String ARTICLE_ID_EMPTY = "文章id不能为空";
+    public static final String ARTICLE_NOT_PUBLIC = "文章不存在或未公开";
+
+    public static final String COMMENT_ID_EMPTY = "评论id不能为空";
+    public static final String COMMENT_CONTENT_EMPTY = "评论内容不能为空";
+    public static final String COMMENT_CONTENT_TOO_LONG = "评论内容不能超过500字";
+    public static final String COMMENT_DELETE_SUCCESS = "删除成功";
+    public static final String COMMENT_DELETE_FAIL = "评论不存在或无权删除";
+    public static final String PARENT_COMMENT_NOT_FOUND = "父评论不存在";
 }

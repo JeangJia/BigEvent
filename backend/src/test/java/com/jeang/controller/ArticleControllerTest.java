@@ -217,6 +217,30 @@ class ArticleControllerTest {
     }
 
     @Test
+    @DisplayName("所有文章支持按标题与作者关键词搜索")
+    void listAllSearchByKeyword() throws Exception {
+        String token = registerAndLogin("itest_at_k1");
+        long categoryId = addCategory(token, "分类", "c");
+        addArticleWithState(token, categoryId, "Spring 实战", "已发布");
+        addArticleWithState(token, categoryId, "Vue 指南", "已发布");
+
+        // 按标题匹配
+        mockMvc.perform(get("/article/listAll")
+                        .param("categoryId", String.valueOf(categoryId))
+                        .param("keyword", "Spring")
+                        .header("token", token))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].title").value("Spring 实战"));
+
+        // 按作者名匹配（该用户昵称为空，显示名是用户名，两篇都应命中）
+        mockMvc.perform(get("/article/listAll")
+                        .param("categoryId", String.valueOf(categoryId))
+                        .param("keyword", "itest_at_k1")
+                        .header("token", token))
+                .andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test
     @DisplayName("批量删除返回实际删除条数")
     void batchDeleteArticles() throws Exception {
         String token = registerAndLogin("itest_at_b1");

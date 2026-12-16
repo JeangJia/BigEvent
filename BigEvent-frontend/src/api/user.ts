@@ -37,8 +37,8 @@ export const userRegisterService = (registerData: RegisterPayload) =>
 export const userLoginService = (loginData: LoginPayload) =>
     request.post<Result<string>>('/user/login', loginData)
 
-// 当前登录用户信息
-export const userInfoService = () => request.get<Result<UserInfo>>('/user/userInfo')
+// 当前登录用户信息（后端路径是 GET /user）
+export const userInfoService = () => request.get<Result<UserInfo>>('/user')
 
 // 更新基本资料
 export const userUpdateService = (data: UserInfo) => request.put<Result<null>>('/user/update', data)
@@ -47,9 +47,13 @@ export const userUpdateService = (data: UserInfo) => request.put<Result<null>>('
 export const userAvatarService = (avatarUrl: string) =>
     request.patch<Result<null>>('/user/updateAvatar', null, { params: { avatarUrl } })
 
-// 重置密码
+// 重置密码（后端字段是 oldPwd/newPwd/rePwd，这里做一次映射）
 export const userPwdService = (data: UpdatePwdPayload) =>
-    request.patch<Result<null>>('/user/updatePwd', data)
+    request.patch<Result<null>>('/user/updatePwd', {
+        oldPwd: data.old_pwd,
+        newPwd: data.new_pwd,
+        rePwd: data.re_pwd,
+    })
 
 // 注销账号（连同名下文章与分类一起删除）
 export const userDeleteService = () => request.delete<Result<string>>('/user/delete')

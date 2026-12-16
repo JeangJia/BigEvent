@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 
 import { Refresh, Search } from '@element-plus/icons-vue'
 
@@ -8,53 +8,35 @@ import { articleListAllService, type Article } from '@/api/article'
 const list = ref<Article[]>([])
 const loading = ref(false)
 const keyword = ref('')
+const total = ref(0)
 
 const viewVisible = ref(false)
 const current = ref<Article | null>(null)
 
-const pageNum = ref(1)
-const pageSize = ref(10)
-
-// 更新时间倒序（后端已排过，这里再兜一层，避免旧接口返回顺序不一致）
-const sorted = computed(() =>
-    [...list.value].sort((a, b) => (b.updateTime || '').localeCompare(a.updateTime || '')),
-)
-
-// 接口一次返回全量，搜索和分页都放在前端做
-const filtered = computed(() => {
-    const kw = keyword.value.trim()
-    if (!kw) return sorted.value
-    return sorted.value.filter(
-        (item) =>
-            item.title.includes(kw) ||
-            item.content.includes(kw) ||
-            (item.createUserName || '').includes(kw),
-    )
-})
-
-const paged = computed(() => {
-    const start = (pageNum.value - 1) * pageSize.value
-    return filtered.value.slice(start, start + pageSize.value)
-})
-
-watch(keyword, () => {
-    pageNum.value = 1
-})
-
-// 切换每页条数后，当前页可能超出总页数，拉回到最后一页
-watch([pageSize, () => filtered.value.length], () => {
-    const maxPage = Math.max(1, Math.ceil(filtered.value.length / pageSize.value))
-    if (pageNum.value > maxPage) pageNum.value = maxPage
+// 搜索与分页都交给后端，避免一次拉全量
+const query = reactive({
+    pageNum: 1,
+    pageSize: 10,
 })
 
 const load = async () => {
     loading.value = true
     try {
-        const res = await articleListAllService()
-        list.value = res.data.data
+        const res = await articleListAllService({
+            pageNum: query.pageNum,
+            pageSize: query.pageSize,
+            keyword: keyword.value.trim() || undefined,
+        })
+        list.value = res.data.data.records
+        total.value = res.data.data.total
     } finally {
         loading.value = false
     }
+}
+
+const search = () => {
+    query.pageNum = 1
+    load()
 }
 
 const openView = (row: Article) => {
@@ -75,18 +57,22 @@ onMounted(load)
                     placeholder="搜索标题、内容或作者"
                     clearable
                     style="width: 240px"
+                    @keyup.enter="search"
+                    @clear="search"
                 />
+                <el-button type="primary" @click="search">搜索</el-button>
                 <el-button :icon="Refresh" @click="load">刷新</el-button>
             </div>
-            <span class="count">仅展示已发布 · 共 {{ filtered.length }} 篇</span>
+            <span class="count">仅展示已发布 · 共 {{ total }} 篇</span>
         </div>
 
-        <el-table v-loading="loading" :data="paged" border stripe>
+        <el-table v-loading="loading" :data="list" border stripe>
             <el-table-column prop="title" label="文章标题" min-width="180" show-overflow-tooltip />
             <el-table-column prop="content" label="内容" min-width="260" show-overflow-tooltip />
             <el-table-column label="作者" width="120">
-                <template #default="{ row }">{{ row.createUserName || '-' }}</template>
+                <template #default="{ row }">{{ row.authorName || '-' }}</template>
             </el-table-column>
+            <el-table-column prop="categoryName" label="分类" width="120" show-overflow-tooltip />
             <el-table-column prop="createTime" label="创建时间" width="180" />
             <el-table-column prop="updateTime" label="更新时间" width="180" />
             <el-table-column label="操作" width="90" fixed="right">
@@ -98,20 +84,23 @@ onMounted(load)
         </el-table>
 
         <el-pagination
-            v-model:current-page="pageNum"
-            v-model:page-size="pageSize"
+            v-model:current-page="query.pageNum"
+            v-model:page-size="query.pageSize"
             class="pager"
             background
             layout="total, sizes, prev, pager, next"
             :page-sizes="[5, 10, 20, 50]"
-            :total="filtered.length"
+            :total="total"
+            @current-change="load"
+            @size-change="search"
         />
     </el-card>
 
     <el-dialog v-model="viewVisible" :title="current?.title" width="720px">
         <div v-if="current" class="detail">
             <div class="meta">
-                <span>作者：{{ current.createUserName || '-' }}</span>
+                <span>作者：{{ current.authorName || '-' }}</span>
+                <span>分类：{{ current.categoryName || '-' }}</span>
                 <span>发布时间：{{ current.createTime }}</span>
                 <span>更新时间：{{ current.updateTime }}</span>
             </div>

@@ -1,7 +1,13 @@
 package com.jeang.controller;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jeang.mapper.ArticleMapper;
+import com.jeang.mapper.CategoryMapper;
+import com.jeang.mapper.UserMapper;
+import com.jeang.pojo.entity.Article;
+import com.jeang.pojo.entity.Category;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +19,11 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +48,15 @@ class UserControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private ArticleMapper articleMapper;
+
+    @Autowired
+    private CategoryMapper categoryMapper;
 
     // ---------- 注册 ----------
 
@@ -226,6 +245,53 @@ class UserControllerTest {
 
         mockMvc.perform(get("/user").header("token", token))
                 .andExpect(jsonPath("$.data.userPic").value("https://img.qq.com/a.png"));
+    }
+
+    // ---------- 注销 ----------
+
+    @Test
+    @DisplayName("注销账号后用户、文章、分类一起被删除")
+    void deleteCurrentUser() throws Exception {
+        String token = doRegisterAndLogin("itest_del_ok", "123456");
+        MvcResult info = mockMvc.perform(get("/user").header("token", token)).andReturn();
+        long userId = objectMapper.readTree(info.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("id").asLong();
+
+        // 直接插一条分类和文章，用来验证级联删除
+        LocalDateTime now = LocalDateTime.now();
+        Category category = new Category();
+        category.setCategoryName("注销用的分类");
+        category.setCategoryAlias("del");
+        category.setCreateUser(userId);
+        category.setCreateTime(now);
+        category.setUpdateTime(now);
+        categoryMapper.insert(category);
+
+        Article article = new Article();
+        article.setTitle("注销用的文章");
+        article.setContent("内容");
+        article.setCoverImg("https://x/a.png");
+        article.setState("草稿");
+        article.setCategoryId(category.getId());
+        article.setCreateUser(userId);
+        article.setCreateTime(now);
+        article.setUpdateTime(now);
+        articleMapper.insert(article);
+
+        mockMvc.perform(delete("/user/delete").header("token", token))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.msg").value("注销成功"));
+
+        assertNull(userMapper.selectById(userId));
+        assertEquals(0L, articleMapper.selectCount(Wrappers.<Article>lambdaQuery()
+                .eq(Article::getCreateUser, userId)));
+        assertEquals(0L, categoryMapper.selectCount(Wrappers.<Category>lambdaQuery()
+                .eq(Category::getCreateUser, userId)));
+
+        // 旧 token 仍可解析，但用户已不存在：查询信息返回未登录
+        mockMvc.perform(get("/user").header("token", token))
+                .andExpect(jsonPath("$.code").value(1))
+                .andExpect(jsonPath("$.msg").value("未登录或登录已过期"));
     }
 
     // ---------- 工具方法 ----------

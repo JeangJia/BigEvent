@@ -4,11 +4,15 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.jeang.constant.MessageConstant;
 import com.jeang.context.BaseContext;
 import com.jeang.exception.BusinessException;
+import com.jeang.mapper.ArticleMapper;
+import com.jeang.mapper.CategoryMapper;
 import com.jeang.mapper.UserMapper;
 import com.jeang.pojo.dto.UserLoginDTO;
 import com.jeang.pojo.dto.UserRegisterDTO;
 import com.jeang.pojo.dto.UserUpdateDTO;
 import com.jeang.pojo.dto.UserPasswordUpdateDTO;
+import com.jeang.pojo.entity.Article;
+import com.jeang.pojo.entity.Category;
 import com.jeang.pojo.entity.User;
 import com.jeang.pojo.vo.UserVO;
 import com.jeang.service.UserService;
@@ -18,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -28,6 +33,8 @@ import java.util.Map;
 public class UserServiceImpl implements UserService {
 
     private final UserMapper userMapper;
+    private final ArticleMapper articleMapper;
+    private final CategoryMapper categoryMapper;
 
     @Override
     public void register(UserRegisterDTO dto) {
@@ -98,6 +105,23 @@ public class UserServiceImpl implements UserService {
         user.setUpdateTime(LocalDateTime.now());
         userMapper.updateById(user);
         log.info("修改头像成功，userId={}", user.getId());
+    }
+
+    @Override
+    @Transactional
+    public void deleteCurrentUser() {
+        Long currentId = BaseContext.getCurrentId();
+
+        // article.create_user / category.create_user 外键没有级联，必须按 文章 → 分类 → 用户 顺序删；
+        // comment、article_like、article_favorite 的外键是 ON DELETE CASCADE，会自动清理
+        int articleCount = articleMapper.delete(Wrappers.<Article>lambdaQuery()
+                .eq(Article::getCreateUser, currentId));
+        int categoryCount = categoryMapper.delete(Wrappers.<Category>lambdaQuery()
+                .eq(Category::getCreateUser, currentId));
+        int userCount = userMapper.deleteById(currentId);
+
+        log.info("注销账号完成，userId={}, 文章={}, 分类={}, 用户={}",
+                currentId, articleCount, categoryCount, userCount);
     }
 
     /**

@@ -14,6 +14,7 @@ public class MessageConstant {
     public static final String PASSWORD_UPDATE_SUCCESS = "密码更新成功";
     public static final String PASSWORD_NOT_MATCH = "两次输入的密码不一致";
     public static final String OLD_PASSWORD_ERROR = "旧密码不正确";
+    public static final String USER_DELETE_SUCCESS = "注销成功";
 
     public static final String NOT_LOGIN = "未登录或登录已过期";
 

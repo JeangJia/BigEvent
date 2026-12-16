@@ -39,4 +39,9 @@ public interface UserService {
      * 更新当前登录用户的头像
      */
     void updateUserAvatar(String url);
+
+    /**
+     * 注销当前登录账号，连同名下的文章与分类一起删除
+     */
+    void deleteCurrentUser();
 }

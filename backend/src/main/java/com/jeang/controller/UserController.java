@@ -131,4 +131,19 @@ public class UserController {
         userService.updatePassword(dto);
         return Result.successMsg(MessageConstant.PASSWORD_UPDATE_SUCCESS);
     }
+
+    /**
+     * 注销账号
+     * <p>
+     * 连同名下文章与分类一起删除，评论/点赞/收藏随外键级联删除。
+     *
+     * @return 注销结果
+     */
+    @DeleteMapping("/delete")
+    @Operation(summary = "注销账号")
+    public Result<Void> deleteCurrentUser() {
+        log.info("注销账号，userId={}", BaseContext.getCurrentId());
+        userService.deleteCurrentUser();
+        return Result.successMsg(MessageConstant.USER_DELETE_SUCCESS);
+    }
 }

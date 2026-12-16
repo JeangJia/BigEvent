@@ -31,8 +31,9 @@ public interface ArticleService {
      * @param pageNum    页码，从 1 开始
      * @param pageSize   每页条数
      * @param categoryId 分类筛选，可为空
+     * @param keyword    关键词，匹配标题、内容或作者名，可为空
      */
-    PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId);
+    PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId, String keyword);
 
     /**
      * 查询文章详情，不存在或不属于当前用户时抛 BusinessException

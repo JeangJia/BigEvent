@@ -114,6 +114,7 @@ public class ArticleController {
      * @param pageNum    页码，默认 1
      * @param pageSize   每页条数，默认 10
      * @param categoryId 分类筛选，可选
+     * @param keyword    关键词，匹配标题、内容或作者名，可选
      * @return 分页结果
      */
     @GetMapping("/listAll")
@@ -121,9 +122,11 @@ public class ArticleController {
     public Result<PageResult<ArticleVO>> listAllArticles(
             @RequestParam(value = "pageNum", required = false, defaultValue = "1") Integer pageNum,
             @RequestParam(value = "pageSize", required = false, defaultValue = "10") Integer pageSize,
-            @RequestParam(value = "categoryId", required = false) Long categoryId) {
-        log.info("分页查询所有已发布文章，pageNum={}, pageSize={}, categoryId={}", pageNum, pageSize, categoryId);
-        return Result.success(articleService.listAllArticles(pageNum, pageSize, categoryId));
+            @RequestParam(value = "categoryId", required = false) Long categoryId,
+            @RequestParam(value = "keyword", required = false) String keyword) {
+        log.info("分页查询所有已发布文章，pageNum={}, pageSize={}, categoryId={}, keyword={}",
+                pageNum, pageSize, categoryId, keyword);
+        return Result.success(articleService.listAllArticles(pageNum, pageSize, categoryId, keyword));
     }
 
     /**

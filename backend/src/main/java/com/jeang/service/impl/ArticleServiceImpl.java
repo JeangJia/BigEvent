@@ -65,13 +65,13 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public PageResult<ArticleVO> listArticles(Integer pageNum, Integer pageSize, Long categoryId, String state) {
-        return pageArticles(BaseContext.getCurrentId(), pageNum, pageSize, categoryId, state);
+        return pageArticles(BaseContext.getCurrentId(), pageNum, pageSize, categoryId, state, null);
     }
 
     @Override
-    public PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId) {
+    public PageResult<ArticleVO> listAllArticles(Integer pageNum, Integer pageSize, Long categoryId, String keyword) {
         // createUser 传 null 表示不限用户，状态固定为已发布，避免把他人草稿暴露出去
-        return pageArticles(null, pageNum, pageSize, categoryId, STATE_PUBLISHED);
+        return pageArticles(null, pageNum, pageSize, categoryId, STATE_PUBLISHED, keyword);
     }
 
     @Override
@@ -136,7 +136,7 @@ public class ArticleServiceImpl implements ArticleService {
      * 分页查询，createUser 为 null 时不按用户过滤
      */
     private PageResult<ArticleVO> pageArticles(Long createUser, Integer pageNum, Integer pageSize,
-                                               Long categoryId, String state) {
+                                               Long categoryId, String state, String keyword) {
         int safePageNum = pageNum == null || pageNum < 1 ? 1 : pageNum;
         int safePageSize = pageSize == null || pageSize < 1 ? DEFAULT_PAGE_SIZE : Math.min(pageSize, MAX_PAGE_SIZE);
 
@@ -145,6 +145,24 @@ public class ArticleServiceImpl implements ArticleService {
                 .eq(categoryId != null, Article::getCategoryId, categoryId)
                 .eq(StringUtils.hasText(state), Article::getState, state)
                 .orderByDesc(Article::getUpdateTime);
+
+        if (StringUtils.hasText(keyword)) {
+            // 关键词匹配标题、正文，或匹配作者的用户名/昵称
+            List<Long> authorIds = userMapper.selectList(Wrappers.<User>lambdaQuery()
+                            .select(User::getId)
+                            .like(User::getUsername, keyword)
+                            .or()
+                            .like(User::getNickname, keyword))
+                    .stream()
+                    .map(user -> user.getId().longValue())
+                    .toList();
+            wrapper.and(w -> {
+                w.like(Article::getTitle, keyword).or().like(Article::getContent, keyword);
+                if (!authorIds.isEmpty()) {
+                    w.or().in(Article::getCreateUser, authorIds);
+                }
+            });
+        }
 
         Page<Article> page = articleMapper.selectPage(new Page<>(safePageNum, safePageSize), wrapper);
         List<Article> records = page.getRecords();
